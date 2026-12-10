@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "react-oidc-context";
 import { removeDevice, sendCommand } from "../api/client";
@@ -12,6 +12,7 @@ import { useStreamLayout } from "../hooks/device/useStreamLayout";
 import { DeviceLocationPanel } from "../components/DeviceLocationPanel";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { RemoteViewer } from "../components/RemoteViewer";
+import { adminBackend } from "../viewer/backend";
 import type { Device, DeviceCommand } from "../types";
 import { isLayoutEvent } from "../utils/streamDimensions";
 import { formatPhoneNumber } from "../utils/formatPhoneNumber";
@@ -22,9 +23,11 @@ export function DeviceDetail() {
   const { uid } = useParams<{ uid: string }>();
   const navigate = useNavigate();
   const auth = useAuth();
+  // The viewer talks to the server through a backend; for the portal that's the signed-in admin.
+  const backend = useMemo(() => (auth.user ? adminBackend(auth.user) : null), [auth.user]);
 
   const { connected, deviceOnline, deviceReconnecting, lastEvent, signalingStatus, sendWebRtc, sendControl, setWebRtcHandler } =
-    useAdminWebSocket(uid, auth.user ?? null);
+    useAdminWebSocket(uid, backend);
   const banner = useActionBanner(deviceOnline);
   const { show: showBanner, clear: clearBanner } = banner;
   const layout = useStreamLayout();
@@ -427,7 +430,7 @@ export function DeviceDetail() {
         )}
         <RemoteViewer
           uid={device.uid}
-          user={auth.user!}
+          backend={backend!}
           sendWebRtc={sendWebRtc}
           sendControl={sendControl}
           onSignaling={setWebRtcHandler}

@@ -45,8 +45,11 @@ When deploying via MDM, copy the "MDM Provisioning Config" from the portal and p
 |---|---|---|---|
 | `enrollment_token` | string | Token used to authenticate the device during enrollment | `1234abcd...` |
 | `tracking_server_url` | string | Device API base URL | `https://<FQDN>:8448` |
-| `tls_pin_hash` | string | (Optional) Trust hash for self-signed certificates | `sha256/...` |
+| `atlas_device_id` | string | (Optional, app 3.5.0+) Only for devices managed by ATLAS (TAK-MDM): ATLAS sets it so it can start Remote Assist for the device | `42` |
+| `tls_pin_hash` | string | (Optional) Only for a self-signed or private-CA certificate: base64 SHA-256 of the public key, **without** `sha256/`. Leave blank with a public CA certificate (infra-TAK) | `47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=` |
 | `tracking_interval` | integer | (Optional) Minutes between location/battery pulses | `15` |
+
+When the MDM changes `enrollment_token` or `atlas_device_id` after the device registered, app 3.5.0+ registers again on its own. See [atlas-integration.md](atlas-integration.md) for ATLAS.
 
 ---
 

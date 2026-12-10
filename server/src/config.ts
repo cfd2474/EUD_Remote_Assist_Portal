@@ -43,6 +43,13 @@ export const config = {
   publicBaseUrl: (process.env.PUBLIC_BASE_URL ?? "").trim(),
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
   commandSecretHeader: "x-connection-secret",
+  /** ATLAS-started sessions (issue #10): pass lifetime, session cap, and where the viewer lives. */
+  assist: {
+    passTtlSeconds: Math.max(10, parseInt(process.env.ASSIST_PASS_TTL_SECONDS ?? "60", 10) || 60),
+    maxSessionMinutes: Math.max(1, parseInt(process.env.ASSIST_MAX_SESSION_MINUTES ?? "60", 10) || 60),
+    /** Origin of the admin site (the /assist page); defaults to CORS_ORIGIN, which infra-TAK writes. */
+    viewerBaseUrl: (process.env.ASSIST_VIEWER_BASE_URL?.trim() || process.env.CORS_ORIGIN || "http://localhost:5173").replace(/\/+$/, ""),
+  },
   appBuilds: {
     /** Read-only folder with the release APK and SIGNER.sha256; compose mounts ./dist here. */
     seedDir: process.env.APP_SEED_DIR?.trim() || "/seed",

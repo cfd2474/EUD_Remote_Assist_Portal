@@ -9,6 +9,8 @@ export interface DeviceRegistration {
   app_version?: string;
   public_key?: string;
   enrollment_token?: string;
+  /** ATLAS's id for this device (app managed config); a lookup key within the device's tenant. */
+  atlas_device_id?: string;
 }
 
 export interface TelemetryPayload {
@@ -75,6 +77,9 @@ export interface DeviceRow {
   device_name: string;
   model: string | null;
   agency: string | null;
+  /** ATLAS tenant that owns the device; null = the portal itself. */
+  tenant_id: string | null;
+  atlas_device_id: string | null;
   phone_number: string | null;
   app_version: string | null;
   public_key: string | null;

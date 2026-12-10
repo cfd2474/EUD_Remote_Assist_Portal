@@ -1,6 +1,6 @@
 # EUD Remote Assist Portal — Administrator Guide
 
-**Release 3.4.3**
+**Release 3.5.0**
 
 The Remote Assist Portal is the web console for managing your fleet of company-owned Android devices. From a single browser you can see where every device is, confirm it's online, push a ping or location request, and take live control of the screen for hands-on support.
 
@@ -33,7 +33,6 @@ QR codes and MDM configs point devices at the **Device API URL** shown under **P
 
 ### Portal Configuration
 
-- **GitHub APK access**: an optional token for faster, unthrottled APK version checks.
 - **Device API URL**: where devices enroll and connect. It's read-only here; your server administrator sets it (`PUBLIC_BASE_URL`). A warning appears if a port saved on this page by an older version doesn't match it.
 - **TURN Server**: relays remote-view video when the device and your browser can't reach each other directly. Both your browser and the device use it. If the server administrator has set it in the server's settings, it shows as configured there and can't be edited on this page.
 
@@ -96,6 +95,9 @@ Sends `REQUEST_LOCATION` for an immediate position fix rather than waiting for t
 4. Click **Disconnect** (`STOP_REMOTE_ADMIN`) when finished. This ends the session for everyone watching the device. Always disconnect when you're done, so the device isn't left in a controllable state.
 
 **Several admins can watch the same session.** Closing your tab or navigating away doesn't end it for the others. When the **last** viewer leaves, the portal ends the session automatically after about 15 seconds. Reloading the page within that time keeps the session. If your connection to the portal drops, the page reconnects on its own.
+
+### Sessions started from ATLAS
+If your server is connected to ATLAS (TAK-MDM), an ATLAS admin can open Remote Assist for one device from ATLAS, without signing in to this portal. It is the same session you see here: you can watch it, and **Disconnect** ends it for the ATLAS admin too. An ATLAS session ends on its own after 60 minutes (the server administrator can change this). Setup: [atlas-integration.md](atlas-integration.md).
 
 ### Remove device
 Deletes the device record and **all associated data** from the server. This does not wipe the device — it only removes it from the portal. The device would need to re-register to reappear.

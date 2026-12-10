@@ -38,6 +38,26 @@ async function assertProofOfPossession(
  * The token is checked first, then Proof of Possession, and only then consumed —
  * all in one transaction, so a rejected or failed registration never uses it up.
  */
+/** Re-registration with another tenant's token: refused (409). A portal admin must delete the device first. */
+export class TenantConflictError extends Error {
+  constructor() {
+    super("Device belongs to another tenant");
+  }
+}
+
+/**
+ * The device's tenant after this registration (ATLAS issue #10, owner decisions 2026-12-09):
+ * a new device takes the token's tenant; the same tenant stays; a portal device (null) may be
+ * claimed ONCE by a tenant token; any other change is refused. Proof of possession has already
+ * been checked, so only the device itself, under the MDM that holds the token, can claim.
+ */
+function resolveTenant(existingTenant: string | null | undefined, tokenTenant: string | null): string | null {
+  if (existingTenant === undefined) return tokenTenant;
+  if (existingTenant === tokenTenant) return existingTenant;
+  if (existingTenant === null && tokenTenant !== null) return tokenTenant;
+  throw new TenantConflictError();
+}
+
 export async function registerDevice(
   data: DeviceRegistration,
   providedSecret?: string
@@ -65,7 +85,31 @@ export async function registerDevice(
       await assertProofOfPossession(existingDevice, providedSecret);
     }
 
+    const tenantId = resolveTenant(existingDevice ? existingDevice.tenant_id : undefined, tokenRecord.tenant_id);
+    const atlasDeviceId = data.atlas_device_id ?? null;
+
     await consumeEnrollmentToken(client, enrollmentToken);
+
+    if (existingDevice && existingDevice.tenant_id === null && tenantId !== null) {
+      console.log(`Device tenant claimed: uid=${data.uid} from=portal to=${tenantId}`);
+      await client.query(
+        "INSERT INTO device_events (uid, event, payload) VALUES ($1, 'TENANT_CLAIMED', $2)",
+        [data.uid, JSON.stringify({ from: null, to: tenantId })]
+      );
+    }
+    if (tenantId !== null && atlasDeviceId !== null) {
+      // Newest registration wins the ATLAS device id within the tenant (a wiped device that
+      // re-enrolls gets a new uid but keeps ATLAS's id).
+      const displaced = await client.query<{ uid: string }>(
+        `UPDATE devices SET atlas_device_id = NULL
+         WHERE tenant_id = $1 AND atlas_device_id = $2 AND uid <> $3
+         RETURNING uid`,
+        [tenantId, atlasDeviceId, data.uid]
+      );
+      for (const row of displaced.rows) {
+        console.log(`ATLAS device id moved: tenant=${tenantId} from uid=${row.uid} to uid=${data.uid}`);
+      }
+    }
 
     const connection_secret = generateConnectionSecret();
     const hashedSecret = await bcrypt.hash(connection_secret, 10);
@@ -82,6 +126,8 @@ export async function registerDevice(
           app_version = COALESCE($8, app_version),
           public_key = COALESCE($9, public_key),
           connection_secret = $10,
+          tenant_id = $11,
+          atlas_device_id = COALESCE($12, atlas_device_id),
           last_seen_at = NOW()
         WHERE uid = $1
         RETURNING *`,
@@ -96,6 +142,8 @@ export async function registerDevice(
           data.app_version ?? null,
           data.public_key ?? null,
           hashedSecret,
+          tenantId,
+          atlasDeviceId,
         ]
       );
       return {
@@ -108,8 +156,8 @@ export async function registerDevice(
     const inserted = await client.query<DeviceRow>(
       `INSERT INTO devices (
         uid, serial, imei, device_name, model, agency, phone_number, app_version,
-        connection_secret, public_key, last_seen_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+        connection_secret, public_key, tenant_id, atlas_device_id, last_seen_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
       RETURNING *`,
       [
         data.uid,
@@ -122,6 +170,8 @@ export async function registerDevice(
         data.app_version ?? null,
         hashedSecret,
         data.public_key ?? null,
+        tenantId,
+        atlasDeviceId,
       ]
     );
 

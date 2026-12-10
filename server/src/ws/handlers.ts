@@ -5,6 +5,8 @@ import type { DeviceRow } from "../types.js";
 import { hub } from "./hub.js";
 import { verifyAdminToken } from "../auth/oidc.js";
 import { deliverQueuedCommands } from "../services/commandDispatch.js";
+import { authenticateViewer } from "../services/assistSessions.js";
+import { atlasIntegrationEnabled } from "../services/atlasTenants.js";
 import { appUpdateOffer, getCurrentAppBuild } from "../services/appBuilds.js";
 import bcrypt from "bcrypt";
 import {
@@ -71,6 +73,7 @@ export function attachWebSocketHandlers(
     // running the next, so a message sent right after auth (e.g. a keepalive) used to be judged
     // "not auth" and closed the socket with 4003. Messages arriving mid-auth wait for it instead.
     let authInFlight: Promise<void> | null = null;
+    let viewerExpiry: ReturnType<typeof setTimeout> | undefined;
     const authTimeout = setTimeout(() => {
       if (!authenticated) {
         ws.close(4001, "Authentication timeout");
@@ -132,6 +135,27 @@ export function attachWebSocketHandlers(
             if (pending.length > 0) {
               console.log(`WebSocket delivered ${pending.length} queued command(s) to uid=${auth.uid}`);
             }
+            return;
+          }
+
+          if (path === "/ws/admin" && message.role === "viewer") {
+            // An ATLAS viewer (issue #10): its token is bound to one device. The uid comes from the
+            // token, never from the message, and the socket can reach nothing else.
+            const viewer = atlasIntegrationEnabled()
+              ? await authenticateViewer(typeof message.token === "string" ? message.token : undefined)
+              : null;
+            if (message.type !== "auth" || !viewer) {
+              ws.close(4003, "Viewer auth required");
+              return;
+            }
+            authenticated = true;
+            clearTimeout(authTimeout);
+            hub.registerAdmin(ws, `viewer:${viewer.sessionId}`, viewer.deviceUid);
+            viewerExpiry = setTimeout(
+              () => ws.close(4008, "Session time limit reached"),
+              Math.max(0, viewer.expiresAt.getTime() - Date.now())
+            );
+            ws.send(JSON.stringify({ type: "auth_ok", uid: viewer.deviceUid }));
             return;
           }
 
@@ -241,6 +265,7 @@ export function attachWebSocketHandlers(
 
     ws.on("close", () => {
       clearTimeout(authTimeout);
+      clearTimeout(viewerExpiry);
       hub.unregister(ws);
     });
 

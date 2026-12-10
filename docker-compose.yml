@@ -46,6 +46,11 @@ services:
       GEOCODER_URL: ${GEOCODER_URL:-}
       GEOCODER_USER_AGENT: ${GEOCODER_USER_AGENT:-}
       PORTAL_SETTINGS_DIR: /app/data
+      # ATLAS integration (docs/atlas-integration.md). Blank = off.
+      ATLAS_TENANTS: ${ATLAS_TENANTS:-}
+      ASSIST_PASS_TTL_SECONDS: ${ASSIST_PASS_TTL_SECONDS:-60}
+      ASSIST_MAX_SESSION_MINUTES: ${ASSIST_MAX_SESSION_MINUTES:-60}
+      ASSIST_VIEWER_BASE_URL: ${ASSIST_VIEWER_BASE_URL:-}
     volumes:
       - ./data:/app/data
       # The app APK that ships with this release; imported into ./data/apk at startup.

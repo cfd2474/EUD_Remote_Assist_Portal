@@ -6,6 +6,18 @@ Running changelog for the **portal server and admin UI**. Update this file on ev
 
 ---
 
+<!-- RELEASE_START version=3.5.0 -->
+## v3.5.0 — 2026-12-10
+
+**Works with ATLAS (TAK-MDM)** (with app 3.5.0; off unless your server administrator turns it on)
+
+- **ATLAS admins can start Remote Assist for a device straight from ATLAS.** ATLAS opens a Remote Assist page for that one device, with no sign-in to this portal. That page shows only that device: no device list and no other portal pages. Each link works once and for 60 seconds. A session ends by itself after 60 minutes.
+- **You see these sessions too.** An ATLAS session is the same session you see in the portal. You can watch it, and **Disconnect** ends it for everyone.
+- **Every Remote Assist session is now recorded:** who started it (portal admin, or ATLAS admin), when it started, and when and why it ended.
+- **App 3.5.0** is included: an MDM can give the app its ATLAS id, MDM changes take effect without re-enrolling, and the enrollment token is no longer written to the device log.
+- **For server administrators:** the feature stays off until `ATLAS_TENANTS` is set. See [ATLAS integration](atlas-integration.md). The MDM configuration guide now lists every key, and explains when to leave `tls_pin_hash` blank.
+<!-- RELEASE_END version=3.5.0 -->
+
 <!-- RELEASE_START version=3.4.3 -->
 ## v3.4.3 — 2026-12-10
 

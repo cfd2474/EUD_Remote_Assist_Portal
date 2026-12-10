@@ -13,6 +13,7 @@ import { PortalConfiguration } from "./pages/PortalConfiguration";
 import { Callback } from "./pages/Callback";
 import { Login } from "./pages/Login";
 import { Enrollment } from "./pages/Enrollment";
+import { AssistViewer } from "./pages/AssistViewer";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
@@ -34,6 +35,8 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/callback" element={<Callback />} />
+        {/* ATLAS-started remote view (issue #10): its own pass, no portal sign-in. */}
+        <Route path="/assist" element={<AssistViewer />} />
         <Route
           element={
             <ProtectedRoute>

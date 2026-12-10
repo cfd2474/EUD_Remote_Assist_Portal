@@ -189,7 +189,7 @@ export class ConnectionHub {
     if (!normalized) return;
 
     // Always the socket's own device. (A target_uid in the message used to override this, which
-    // let one socket signal another device; nothing legitimate sent it. Removed in 3.4.3.)
+    // let one socket signal another device; nothing legitimate sent it. Removed in T2, #10.)
     const uid = client.uid;
     const payload = toWebRtcPayload(normalized);
     const kind = normalized.sdp?.type ?? "ice";
@@ -267,6 +267,20 @@ export class ConnectionHub {
     for (const listener of this.viewerListeners) {
       listener(uid, viewers);
     }
+  }
+
+  /** Closes every admin socket of one session (an ATLAS viewer at its time limit); returns the uids they watched. */
+  closeAdminSession(sessionId: string, code: number, reason: string): string[] {
+    const uids = new Set<string>();
+    for (const [uid, sockets] of this.admins) {
+      for (const ws of sockets) {
+        if (this.clients.get(ws)?.adminSessionId === sessionId) {
+          uids.add(uid);
+          ws.close(code, reason);
+        }
+      }
+    }
+    return [...uids];
   }
 
   isDeviceOnline(uid: string): boolean {

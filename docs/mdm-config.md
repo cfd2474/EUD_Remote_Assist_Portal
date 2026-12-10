@@ -1,33 +1,30 @@
 # MDM Managed Configuration
 
-Operator guide: [eud-remote-assist-app-deployment-guide.md](eud-remote-assist-app-deployment-guide.md)
+Operator guide: [eud-remote-assist-app-deployment-guide.md](eud-remote-assist-app-deployment-guide.md). ATLAS (TAK-MDM): [atlas-integration.md](atlas-integration.md).
 
-Push this app restrictions bundle to the CFD Assist Android app via your EMM/MDM.
+Push these app restrictions (managed configuration) to the EUD Remote Assist app
+(`com.cfd2474.eudremoteassist`) with your EMM/MDM. The app declares them in
+`res/xml/app_restrictions.xml`, so an EMM that reads the schema shows them by name.
 
-```xml
-<restrictions>
-  <restriction android:key="settings_password" android:restrictionType="string" />
-  <restriction android:key="connection_secret" android:restrictionType="string" />
-  <restriction android:key="tracking_server_url" android:restrictionType="string" />
-  <restriction android:key="tracking_interval" android:restrictionType="integer" />
-</restrictions>
-```
+## Keys
 
-## Values
-
-| Key | Source |
-|-----|--------|
-| `settings_password` | Your org-defined PIN to block local app settings |
-| `connection_secret` | Returned from `POST /api/v1/register` on first registration |
-| `tracking_server_url` | Device API base URL: `https://remote.tak-solutions.com:8448` |
-| `tracking_interval` | Minutes between location pulses (e.g. `15`) |
+| Key | Type | Meaning |
+|-----|------|---------|
+| `tracking_server_url` | string | Device API base URL: `https://remote.<fqdn>:8448` |
+| `enrollment_token` | string | An enrollment token from the portal (**Enrollment**, type MDM), or from ATLAS's `POST /api/s2s/v1/enrollment-token` |
+| `atlas_device_id` | string | App 3.5.0+. Only for devices managed by ATLAS: ATLAS's id for the device, up to 200 characters. Lets ATLAS start Remote Assist for it |
+| `tls_pin_hash` | string | Optional. Only for a server with a **self-signed or private-CA** certificate: the base64 SHA-256 of the certificate's public key, **without** a `sha256/` prefix. Leave it blank with a public CA certificate (infra-TAK, Let's Encrypt): a pin breaks the app when the certificate renews |
+| `tracking_interval` | integer | Minutes between location and battery reports (default `15`) |
+| `settings_password` | string | Optional PIN that protects the app's local settings |
+| `agency` | string | Optional agency name sent at registration |
+| `connection_secret` | string | Deprecated; don't set it. The app gets and stores its own secret when it registers |
 
 ## Registration flow
 
-1. Deploy app via MDM without `connection_secret` initially, or pre-generate secrets server-side.
-2. On first launch, app calls `POST /api/v1/register` on the device port (see below).
-3. Store returned `connection_secret` in MDM and push updated managed config.
-4. App uses `connection_secret` in `X-Connection-Secret` header for telemetry, events, and WebSocket auth.
+1. The MDM installs the app and pushes the keys above.
+2. On first launch the app asks for its permissions, then calls `POST /api/v1/register` on the device port with the `enrollment_token`. The server returns a device-specific `connection_secret`, which the app keeps in encrypted storage.
+3. The app uses that secret for telemetry, events and the device WebSocket. The enrollment token isn't needed again, but leave it in the configuration.
+4. App 3.5.0+: when the MDM later changes `enrollment_token` or `atlas_device_id`, the app registers again on its own (proving it holds its secret), so the server learns the new values.
 
 ## Device API (HTTPS port 8448)
 

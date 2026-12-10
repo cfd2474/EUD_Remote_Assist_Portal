@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import type { User } from "oidc-client-ts";
+import type { ViewerBackend } from "../viewer/backend";
 import type { SignalingStatus, ControlPacket } from "../types";
 import { isAuthRejection, reconnectDelayMs } from "../utils/reconnectDelay";
 
 const WS_BASE = import.meta.env.VITE_WS_BASE ?? "";
 const DEVICE_OFFLINE_DEBOUNCE_MS = 6_000;
 
-export function useAdminWebSocket(uid: string | undefined, user: User | null) {
+export function useAdminWebSocket(uid: string | undefined, backend: ViewerBackend | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const offlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [connected, setConnected] = useState(false);
@@ -67,11 +67,11 @@ export function useAdminWebSocket(uid: string | undefined, user: User | null) {
   );
 
   useEffect(() => {
-    if (!uid || !user?.access_token) return;
+    if (!uid || !backend) return;
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = WS_BASE || `${protocol}//${window.location.host}`;
-    const token = user.access_token;
+    const authMessage = backend.wsAuthMessage(uid);
     let disposed = false;
     let attempt = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -84,7 +84,7 @@ export function useAdminWebSocket(uid: string | undefined, user: User | null) {
       wsRef.current = ws;
 
       ws.onopen = () => {
-        ws.send(JSON.stringify({ type: "auth", role: "admin", uid, token }));
+        ws.send(JSON.stringify(authMessage));
       };
 
       ws.onmessage = (event) => {
@@ -147,7 +147,9 @@ export function useAdminWebSocket(uid: string | undefined, user: User | null) {
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [uid, user?.access_token, markDeviceOnline, markDeviceOfflineSoon, clearOfflineTimer]);
+    // backend.key changes with the credential; the backend object itself may be re-created.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, backend?.key, markDeviceOnline, markDeviceOfflineSoon, clearOfflineTimer]);
 
   return {
     connected,

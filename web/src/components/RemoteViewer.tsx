@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { User } from "oidc-client-ts";
+import type { ViewerBackend } from "../viewer/backend";
 import { useRemoteVideoControl } from "../hooks/useRemoteVideoControl";
 import { useVideoStreamLayout } from "../hooks/useVideoStreamLayout";
 import { useWebRtcViewer } from "../hooks/useWebRtcViewer";
@@ -10,7 +10,9 @@ import type { StreamDimensions, StreamOrientation } from "../utils/streamDimensi
 
 interface RemoteViewerProps {
   uid: string;
-  user: User;
+  backend: ViewerBackend;
+  /** ICE servers; defaults to the signed-in portal's client config (the /assist page passes its own). */
+  iceServers?: RTCIceServer[];
   sendWebRtc: (msg: Record<string, unknown>) => void;
   sendControl?: (packet: ControlPacket) => boolean;
   onSignaling: (handler: (msg: Record<string, unknown>) => void) => void;
@@ -45,7 +47,8 @@ function statusLabel(
 
 export function RemoteViewer({
   uid,
-  user,
+  backend,
+  iceServers,
   sendWebRtc,
   sendControl,
   onSignaling,
@@ -68,11 +71,11 @@ export function RemoteViewer({
     signalingReady: active && deviceOnline && adminWsConnected,
     deviceStreamReady,
     deviceUid: uid,
-    user,
+    backend,
     serverAnswerReceived,
     layoutHint: streamLayoutHint,
     layoutRevision: streamLayoutRevision,
-    iceServers: clientConfig?.iceServers,
+    iceServers: iceServers ?? clientConfig?.iceServers,
   });
 
   const {
@@ -88,7 +91,7 @@ export function RemoteViewer({
     onContextMenu,
   } = useRemoteVideoControl({
     uid,
-    user,
+    backend,
     pointerEnabled: streamActive,
     keyboardEnabled: active && adminWsConnected,
     videoRef,
