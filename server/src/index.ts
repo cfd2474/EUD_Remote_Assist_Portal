@@ -9,6 +9,10 @@ import { SERVICE_NAME, VERSION } from "./version.js";
 import { deviceApiRouter } from "./routes/deviceApi.js";
 import { adminApiRouter } from "./routes/adminApi.js";
 import { appDownloadRouter } from "./routes/appDownload.js";
+import { s2sRouter } from "./routes/s2s.js";
+import { assistRouter } from "./routes/assist.js";
+import { endOpenSessions, sweepAssistSessions } from "./services/assistSessions.js";
+import { atlasIntegrationEnabled, atlasTenantIds } from "./services/atlasTenants.js";
 import { attachWebSocketHandlers } from "./ws/handlers.js";
 import { resetLiveSessionFlags, purgeOldLocationHistory } from "./services/devices.js";
 import { purgeExpiredCommands } from "./services/commands.js";
@@ -70,6 +74,10 @@ app.get("/version", (_req, res) => {
 app.use("/api/v1", deviceLimiter, appDownloadRouter);
 app.use("/api/v1", deviceLimiter, deviceApiRouter);
 app.use("/api/admin", adminApiRouter);
+// ATLAS server-to-server API (issue #10); 404 unless ATLAS_TENANTS is set.
+app.use("/api/s2s/v1", s2sRouter);
+// The ATLAS viewer (one device per pass); 404 unless ATLAS_TENANTS is set.
+app.use("/api/assist/v1", assistRouter);
 
 const server = http.createServer(app);
 
@@ -81,8 +89,24 @@ startViewerPresencePolicy({
   onViewerCountChange: (listener) => hub.onViewerCountChange(listener),
   viewerCount: (uid) => hub.viewerCount(uid),
   isRemoteActive: (uid) => getSignalingStatus(uid).remoteActive,
-  stopSession: (uid) => dispatchCommand(uid, "STOP_REMOTE_ADMIN"),
+  stopSession: async (uid) => {
+    await dispatchCommand(uid, "STOP_REMOTE_ADMIN");
+    await endOpenSessions(uid, "last_viewer_left");
+  },
 });
+
+/** ATLAS sessions: end unused passes, and stop sessions that reached ASSIST_MAX_SESSION_MINUTES. */
+async function runAssistSweep(): Promise<void> {
+  if (!atlasIntegrationEnabled()) return;
+  for (const { sessionId, deviceUid } of await sweepAssistSessions()) {
+    hub.closeAdminSession(`viewer:${sessionId}`, 4008, "Session time limit reached");
+    console.log(`Assist session ${sessionId} reached its time limit (uid=${deviceUid})`);
+    if (hub.viewerCount(deviceUid) === 0 && getSignalingStatus(deviceUid).remoteActive) {
+      await dispatchCommand(deviceUid, "STOP_REMOTE_ADMIN");
+    }
+  }
+}
+setInterval(() => void runAssistSweep().catch((err) => console.error("Assist sweep failed:", err)), 30_000);
 
 attachWebSocketHandlers(deviceWss, "/ws/device");
 attachWebSocketHandlers(adminWss, "/ws/admin");
@@ -151,6 +175,11 @@ void resetLiveSessionFlags().then(async () => {
   server.listen(config.port, () => {
     console.log(
       `EUD Remote Assist Portal v${VERSION} listening on port ${config.port}`
+    );
+    console.log(
+      atlasIntegrationEnabled()
+        ? `ATLAS integration on: tenants ${atlasTenantIds().join(", ")}`
+        : "ATLAS integration off (ATLAS_TENANTS not set)"
     );
   });
 });

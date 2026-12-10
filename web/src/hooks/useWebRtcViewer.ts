@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import type { User } from "oidc-client-ts";
-import { fetchSignalingReplay } from "../api/client";
+import type { ViewerBackend } from "../viewer/backend";
 import {
   outboundIce,
   outboundOffer,
@@ -29,7 +28,7 @@ interface WebRtcOptions {
   /** Set when device posts WEBRTC_READY / REMOTE_SESSION_STARTED */
   deviceStreamReady: boolean;
   deviceUid?: string;
-  user?: User | null;
+  backend?: ViewerBackend | null;
   /** Server-side flag from signaling diagnostics — answer relayed but WS may have missed it */
   serverAnswerReceived?: boolean;
   /** Device-reported capture/orientation size — triggers keyframe when it changes */
@@ -99,7 +98,7 @@ export function useWebRtcViewer({
   signalingReady,
   deviceStreamReady,
   deviceUid,
-  user,
+  backend,
   serverAnswerReceived = false,
   layoutHint = null,
   layoutRevision = 0,
@@ -619,12 +618,12 @@ export function useWebRtcViewer({
   }, [enabled, cleanup, onSignaling, applyAnswer, applyRenegotiationOffer, addRemoteIce, enqueueSignaling]);
 
   useEffect(() => {
-    if (!enabled || !deviceUid || !user) return;
+    if (!enabled || !deviceUid || !backend) return;
     if (streamActive) return;
     if (status !== "negotiating" && status !== "connecting" && !serverAnswerReceived) return;
 
     const pollReplay = () => {
-      void fetchSignalingReplay(user, deviceUid)
+      void backend.fetchSignalingReplay(deviceUid)
         .then(({ messages }) => {
           for (const msg of messages) {
             enqueueSignaling(async () => {
@@ -653,7 +652,7 @@ export function useWebRtcViewer({
   }, [
     enabled,
     deviceUid,
-    user,
+    backend,
     serverAnswerReceived,
     status,
     streamActive,

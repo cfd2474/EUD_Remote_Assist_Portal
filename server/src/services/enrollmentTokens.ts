@@ -66,6 +66,8 @@ export async function removeEnrollmentToken(token: string): Promise<void> {
 export interface UsableEnrollmentToken {
   token: string;
   agency: string | null;
+  /** ATLAS tenant the token belongs to; null for tokens made in the portal. */
+  tenant_id: string | null;
 }
 
 /**
@@ -77,7 +79,7 @@ export async function lockUsableEnrollmentToken(
   token: string
 ): Promise<UsableEnrollmentToken | null> {
   const result = await client.query<UsableEnrollmentToken>(
-    `SELECT token, agency FROM enrollment_tokens
+    `SELECT token, agency, tenant_id FROM enrollment_tokens
      WHERE token = $1
        AND is_active = TRUE
        AND (expires_at IS NULL OR expires_at > NOW())

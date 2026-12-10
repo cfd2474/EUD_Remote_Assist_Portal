@@ -85,6 +85,42 @@ CREATE TABLE IF NOT EXISTS app_builds (
   source_name TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ATLAS integration (issue #10). A tenant is one ATLAS deployment (ATLAS_TENANTS). NULL = the
+-- portal itself. A device belongs to the tenant whose enrollment token registered it.
+ALTER TABLE enrollment_tokens ADD COLUMN IF NOT EXISTS tenant_id TEXT;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS tenant_id TEXT;
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS atlas_device_id TEXT;
+-- One device per ATLAS device id within a tenant (newest registration wins; see registerDevice).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_devices_tenant_atlas_id
+  ON devices (tenant_id, atlas_device_id) WHERE atlas_device_id IS NOT NULL;
+-- One active MDM token per tenant (POST /api/s2s/v1/enrollment-token is idempotent).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_enrollment_tokens_tenant_mdm
+  ON enrollment_tokens (tenant_id) WHERE tenant_id IS NOT NULL AND type = 'mdm' AND is_active;
+
+-- Who started each remote session and how it ended (portal admins and ATLAS admins).
+CREATE TABLE IF NOT EXISTS remote_sessions (
+  id UUID PRIMARY KEY,
+  source TEXT NOT NULL CHECK (source IN ('portal', 'atlas')),
+  tenant_id TEXT,
+  device_uid TEXT NOT NULL,
+  atlas_device_id TEXT,
+  admin_id TEXT NOT NULL,
+  admin_name TEXT,
+  pass_issued_at TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  ended_at TIMESTAMPTZ,
+  end_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_remote_sessions_device ON remote_sessions (device_uid, started_at DESC);
+-- ATLAS passes and viewer tokens: only their SHA-256 is stored.
+ALTER TABLE remote_sessions ADD COLUMN IF NOT EXISTS pass_hash TEXT;
+ALTER TABLE remote_sessions ADD COLUMN IF NOT EXISTS pass_expires_at TIMESTAMPTZ;
+ALTER TABLE remote_sessions ADD COLUMN IF NOT EXISTS pass_used_at TIMESTAMPTZ;
+ALTER TABLE remote_sessions ADD COLUMN IF NOT EXISTS viewer_token_hash TEXT;
+ALTER TABLE remote_sessions ADD COLUMN IF NOT EXISTS viewer_expires_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_remote_sessions_pass ON remote_sessions (pass_hash) WHERE pass_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_remote_sessions_viewer ON remote_sessions (viewer_token_hash) WHERE viewer_token_hash IS NOT NULL;
 `;
 
 /** Idempotent: every statement is IF [NOT] EXISTS, so this runs safely on every start. */

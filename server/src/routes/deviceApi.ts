@@ -6,6 +6,7 @@ import {
   recordEvent,
   pingDevice,
   touchLastSeen,
+  TenantConflictError,
 } from "../services/devices.js";
 import { deliverQueuedCommands } from "../services/commandDispatch.js";
 import {
@@ -77,7 +78,14 @@ function normalizeRegistration(
     app_version: firstString(input.app_version, input.appVersion),
     enrollment_token: firstString(input.enrollment_token, input.token),
     public_key: firstString(input.public_key, input.publicKey),
+    atlas_device_id: atlasDeviceId(firstString(input.atlas_device_id, input.atlasDeviceId)),
   };
+}
+
+/** ATLAS device ids are opaque; anything longer than 200 characters is ignored. */
+function atlasDeviceId(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length <= 200 ? trimmed : undefined;
 }
 
 function extractPingUid(req: Request): string | undefined {
@@ -112,6 +120,11 @@ deviceApiRouter.post("/register", async (req, res) => {
         : "Device re-registered.",
     });
   } catch (error) {
+    if (error instanceof TenantConflictError) {
+      console.log(`Registration refused: uid=${body.uid} belongs to another tenant`);
+      res.status(409).json({ error: "device_belongs_to_other_tenant" });
+      return;
+    }
     if (error instanceof Error && (
       error.message.includes("enrollment_token") ||
       error.message.includes("enrollment token") ||

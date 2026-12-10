@@ -160,6 +160,20 @@ A box still on 3.1.4 will receive all of this in one Update when these releases 
 
 3.2.1 to 3.2.5 were fixes inside the portal and need nothing from infra-TAK.
 
+### Notice for infra-TAK maintainers: Remote Assist 3.5.0 (ATLAS integration)
+
+Off by default: a box that updates to 3.5.0 and writes nothing new behaves exactly as before. 3.4.1 to 3.4.3 needed nothing from infra-TAK either (built-in docs, dependency security fixes, WebSocket device isolation).
+
+| Change | Effect on infra-TAK |
+|---|---|
+| ATLAS (TAK-MDM) can start Remote Assist for one device through a single-use pass; the admin's browser opens `https://remote.<fqdn>/assist`. Full contract: [atlas-integration.md](atlas-integration.md). | None until you turn it on. |
+| New env var `ATLAS_TENANTS`: JSON `[{"id":"<tenant>","secret":"<32+ random characters>"}]`, one entry per ATLAS deployment. Blank = off: `/assist`, `/api/assist/v1/*` and `/api/s2s/v1/*` answer 404. | **To enable:** generate a secret (`openssl rand -hex 32`), write `ATLAS_TENANTS` to the portal's `.env`, give ATLAS the same secret, then `docker compose up -d server` and `docker compose restart nginx`. You name the tenant id (lower-case letters, digits, `-`). Don't log the secret. |
+| Optional env vars `ASSIST_PASS_TTL_SECONDS` (60), `ASSIST_MAX_SESSION_MINUTES` (60), `ASSIST_VIEWER_BASE_URL` (blank = `CORS_ORIGIN`) | None. The defaults fit infra-TAK, which already writes `CORS_ORIGIN`. |
+| ATLAS calls `https://remote.<fqdn>/api/s2s/v1/*` (Bearer secret). The browser uses `/assist`, `/api/assist/v1/*` and `/ws/admin` on the same site. | None. Checked against infra-TAK `7ee72d9` (2026-12-09): your 443 site 404s only `/api/v1/* /ws/device /health /version`, so these paths reach the portal. Your HSTS header doesn't conflict with the page's own headers (no-store, no-referrer, CSP `frame-ancestors 'none'`), which the stack nginx sets. |
+| ATLAS pushes `tracking_server_url`, `enrollment_token` (from `POST /api/s2s/v1/enrollment-token`) and `atlas_device_id` to the app as managed config (app 3.5.0) | None. `tls_pin_hash` must stay blank on your Let's Encrypt certificates. |
+| New table `remote_sessions` (audit of every Remote Assist session) and new columns on `devices` and `enrollment_tokens`, created at startup | None. Idempotent migrations, no manual step. |
+| App 3.5.0 (`atlas_device_id`; the enrollment token is no longer written to the device log) | None. |
+
 ---
 
 ## Docker nginx binding (no compose patch)

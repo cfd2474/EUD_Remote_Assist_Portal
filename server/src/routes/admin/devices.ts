@@ -9,13 +9,12 @@ import {
   deleteDevice,
 } from "../../services/devices.js";
 import { hub } from "../../ws/hub.js";
-import { commandTtlMs, type CommandDeliveryOptions } from "../../services/commands.js";
-import { dispatchCommand } from "../../services/commandDispatch.js";
-import { encryptPinForDevice } from "../../services/pinEncryption.js";
+import { commandTtlMs } from "../../services/commands.js";
+import { CommandRejectedError, sendDeviceCommand } from "../../services/deviceCommands.js";
+import { endOpenSessions, recordPortalSessionStart } from "../../services/assistSessions.js";
 import { getSignalingStatus, getSignalingReplay } from "../../services/signalingSession.js";
 import { toWebRtcPayload } from "../../services/signalingNormalize.js";
 import { reverseGeocode } from "../../services/geocode.js";
-import { getIceServers } from "../../services/portalSettings.js";
 import { resolveModelDisplays, getModelDisplay } from "../../services/phoneDb.js";
 import { config } from "../../config.js";
 import type { ControlPacket, DeviceCommand } from "../../types.js";
@@ -167,17 +166,7 @@ devicesRouter.post("/devices/:uid/command", async (req, res) => {
   }
 
   const pin =
-    typeof req.body?.pin === "string" ? req.body.pin.trim() : undefined;
-
-  if (command === "REMOTE_UNLOCK") {
-    if (!pin) {
-      res.status(400).json({ error: "pin is required for REMOTE_UNLOCK" });
-      return;
-    }
-  } else if (pin) {
-    res.status(400).json({ error: "pin is only valid for REMOTE_UNLOCK" });
-    return;
-  }
+    typeof req.body?.pin === "string" ? req.body.pin.trim() || undefined : undefined;
 
   try {
     const device = await getDevice(req.params.uid);
@@ -186,24 +175,18 @@ devicesRouter.post("/devices/:uid/command", async (req, res) => {
       return;
     }
 
-    let options: CommandDeliveryOptions | undefined;
-    if (command === "REMOTE_UNLOCK" && pin) {
-      if (!device.public_key) {
-        res.status(400).json({ error: "Device has no registered public key for E2EE" });
-        return;
-      }
-      options = { pin: encryptPinForDevice(pin, device.public_key) };
-    }
-
+    const delivery = await sendDeviceCommand(device, command, pin);
+    // Audit (remote_sessions): who started or stopped a remote session from the portal.
     if (command === "START_REMOTE_ADMIN") {
-      // Same list the admin browser gets from /client-config (PLATFORM_REFERENCE §6).
-      const iceServers = getIceServers();
-      if (iceServers.length > 0) {
-        options = { ...options, iceServers };
-      }
+      const admin = req.adminUser;
+      await recordPortalSessionStart(
+        device.uid,
+        admin?.sub ?? admin?.email ?? "unknown",
+        admin?.email ?? admin?.name ?? null
+      );
+    } else if (command === "STOP_REMOTE_ADMIN") {
+      await endOpenSessions(device.uid, "stopped");
     }
-
-    const delivery = await dispatchCommand(req.params.uid, command, options);
     if (delivery === "queued") {
       res.json({
         ok: true,
@@ -217,6 +200,10 @@ devicesRouter.post("/devices/:uid/command", async (req, res) => {
 
     res.json({ ok: true, command, delivery: "websocket" });
   } catch (err) {
+    if (err instanceof CommandRejectedError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
     console.error("Command error:", err);
     res.status(500).json({ error: "Failed to send command" });
   }

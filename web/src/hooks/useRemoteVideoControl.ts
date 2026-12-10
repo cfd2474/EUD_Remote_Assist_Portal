@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { User } from "oidc-client-ts";
-import { sendControl as sendControlHttp } from "../api/client";
+import type { ViewerBackend } from "../viewer/backend";
 import type { ControlPacket } from "../types";
 import {
   normalizeControlKey,
@@ -21,7 +20,7 @@ interface ActivePointer {
 
 interface UseRemoteVideoControlOptions {
   uid: string;
-  user: User;
+  backend: ViewerBackend;
   /** Enable touch/pointer gestures on the video panel */
   pointerEnabled: boolean;
   /** Forward keyboard events to the device */
@@ -33,7 +32,7 @@ interface UseRemoteVideoControlOptions {
 
 export function useRemoteVideoControl({
   uid,
-  user,
+  backend,
   pointerEnabled,
   keyboardEnabled,
   videoRef,
@@ -69,12 +68,12 @@ export function useRemoteVideoControl({
       if (wsSent) return;
 
       try {
-        await sendControlHttp(user, uid, withKeyboardMeta);
+        await backend.sendControl(uid, withKeyboardMeta);
       } catch (err) {
         console.warn("Control send failed:", err);
       }
     },
-    [keyboardEnabled, pointerEnabled, sendControlWs, uid, user, triggerActivity]
+    [keyboardEnabled, pointerEnabled, sendControlWs, uid, backend, triggerActivity]
   );
 
   useEffect(() => {
