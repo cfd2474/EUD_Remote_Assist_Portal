@@ -6,6 +6,14 @@ Running changelog for the **portal server and admin UI**. Update this file on ev
 
 ---
 
+<!-- RELEASE_START version=3.4.2 -->
+## v3.4.2 — 2026-12-10
+
+**Portal security update** (app unchanged at 3.4.0; no configuration changes)
+
+- **Fixes two security issues in third-party components.** The server's WebSocket library could be made to use excessive memory by a malicious connection (`ws`, GHSA-37g9-w4hg-h9qr). The admin web app's routing library had two advisories (`react-router`). Both are updated to fixed versions. Nothing else changes.
+<!-- RELEASE_END version=3.4.2 -->
+
 <!-- RELEASE_START version=3.4.1 -->
 ## v3.4.1 — 2026-10-27
 
