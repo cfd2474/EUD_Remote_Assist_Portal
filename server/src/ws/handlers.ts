@@ -197,8 +197,10 @@ export function attachWebSocketHandlers(
       }
 
       if (isDeviceEvent(message)) {
-        const clientUid =
-          (message.uid as string) ?? hub.getClientUid(ws) ?? "";
+        // Only a device reports device events, and only about itself (the uid in the message used
+        // to be trusted, so one socket could post events into another device's consoles).
+        const clientUid = path === "/ws/device" ? hub.getClientUid(ws) : undefined;
+        if (!clientUid) return;
         hub.relayDeviceEvent(clientUid, {
           type: "device_event",
           uid: clientUid,

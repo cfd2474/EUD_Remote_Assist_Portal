@@ -188,8 +188,9 @@ export class ConnectionHub {
     const normalized = normalizeSignaling(message);
     if (!normalized) return;
 
-    const targetUid = message.target_uid as string | undefined;
-    const uid = targetUid ?? client.uid;
+    // Always the socket's own device. (A target_uid in the message used to override this, which
+    // let one socket signal another device; nothing legitimate sent it. Removed in 3.4.3.)
+    const uid = client.uid;
     const payload = toWebRtcPayload(normalized);
     const kind = normalized.sdp?.type ?? "ice";
 
