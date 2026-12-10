@@ -9,6 +9,10 @@ Notes for app versions before 3.1.4 are in those releases, and in the portal not
 
 ---
 
+## v3.5.1 — 2026-12-10
+
+- **Back online right after a console restart or update.** When the console restarted during a Remote Assist session, the device stayed offline for about 10 minutes, and nobody could reach it. It now reconnects within about a minute. It also ends the interrupted session, so the admin can press **Connect** again at once. Ending the interrupted session needs console 3.5.1 or later; with an older console the device still reconnects at once.
+
 ## v3.5.0 — 2026-12-10
 
 - **Works with ATLAS (TAK-MDM).** An MDM can now give the app the device's ATLAS id (managed configuration key `atlas_device_id`). ATLAS admins can then start Remote Assist for that device straight from ATLAS. Devices that aren't managed by ATLAS are not affected.

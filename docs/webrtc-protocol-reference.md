@@ -79,15 +79,15 @@ WebSocket auth (first message within **10 seconds** or server closes `4001`):
 ```json
 { "type": "auth", "uid": "<ANDROID_ID>", "connection_secret": "<hex>" }
 ```
-Response: `{ "type": "auth_ok", "uid": "..." }`
+Response: `{ "type": "auth_ok", "uid": "...", "remote_session_active": false }` (`remote_session_active`: portal 3.5.1+; whether the server still has a remote session for the device; `false` → the app ends a local session)
 
 ### Device WebSocket lifecycle
 
 1. Open `wss://{host}:8448/ws/device` inside a **foreground service**
 2. Send auth frame
 3. Keepalive: `{ "type": "ping" }` every 30–60 s → `{ "type": "pong" }`
-4. **Do not reconnect WebSocket during an active remote session** (`RemoteSessionManager.isSessionActive == true`)
-5. Auto-reconnect when idle: backoff 1 s → 2 s → 5 s → 30 s
+4. **Don't close or replace a working WebSocket during a remote session** (`RemoteSessionManager.isSessionActive == true`)
+5. Auto-reconnect a dropped WebSocket, during a session too (app 3.5.1+): backoff 1 s → 2 s → 5 s → 30 s
 6. Command poll: `GET /api/v1/commands` every **30 s** even when WS is up
 
 ### Incoming WebSocket message types (device)
@@ -150,7 +150,7 @@ Receives: `webrtc` (answer/ICE), `device_event`, `device_status`, `signaling_sta
 On `{ "type": "command", "command": "START_REMOTE_ADMIN", "connection_secret": "..." }`:
 
 1. Verify `connection_secret` matches stored secret
-2. `RemoteSessionManager.isSessionActive = true`; block WS reconnect
+2. `RemoteSessionManager.isSessionActive = true`; don't close the working WS (a dropped one is still reconnected)
 3. Wake device (wake lock ~3 s)
 4. Start overlay indicators (`OverlayService`)
 5. Launch `MainActivity` with `TRIGGER_SCREEN_SHARE` → MediaProjection permission
@@ -1583,7 +1583,7 @@ Do **not**:
 - [ ] On offer: `setRemoteDescription` → attach track → `createAnswer` → send answer
 - [ ] Send all local ICE; apply all remote ICE (buffer until remote desc set)
 - [ ] `REMOTE_SESSION_STARTED` on ICE CONNECTED
-- [ ] Do not reconnect WS during session
+- [ ] Don't close a working WS during a session; reconnect a dropped one
 
 ### Rotation
 - [ ] Follow [Rotation runbook](#rotation-runbook-normative) R2.1–R2.12
@@ -1678,7 +1678,7 @@ On answer received: `pendingToDevice` cleared (prevents stale offer redelivery).
 |----------|---------|
 | 2 s | HTTP signaling poll (WS down only) |
 | 30 s | HTTP command poll |
-| 45 s | WS reconnect attempt (when not in session) |
+| 45 s | WS reconnect attempt when disconnected (in a session too, 3.5.1+) |
 
 ---
 

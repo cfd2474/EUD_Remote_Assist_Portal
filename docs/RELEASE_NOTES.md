@@ -6,6 +6,15 @@ Running changelog for the **portal server and admin UI**. Update this file on ev
 
 ---
 
+<!-- RELEASE_START version=3.5.1 -->
+## v3.5.1 — 2026-12-10
+
+**Devices come back right after a portal restart or update** (with app 3.5.1)
+
+- **No more 10 minutes offline.** When the portal restarted (for example during an update) while a Remote Assist session was running, that device stayed offline for about 10 minutes, and you couldn't reach it. With app 3.5.1 it is back online within about a minute. It also ends the interrupted session on the device, so you can press **Connect** again at once.
+- **Ships app 3.5.1.** Devices on an older app version are offered the update as usual.
+<!-- RELEASE_END version=3.5.1 -->
+
 <!-- RELEASE_START version=3.5.0 -->
 ## v3.5.0 — 2026-12-10
 

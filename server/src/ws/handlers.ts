@@ -14,7 +14,7 @@ import {
   describeSignaling,
   SIGNALING_HINT_PAYLOAD,
 } from "../services/signalingNormalize.js";
-import { recordUnrecognizedDeviceMessage } from "../services/signalingSession.js";
+import { getSignalingStatus, recordUnrecognizedDeviceMessage } from "../services/signalingSession.js";
 import type { ControlPacket } from "../types.js";
 
 interface DeviceAuthMessage {
@@ -127,7 +127,17 @@ export function attachWebSocketHandlers(
             hub.registerDevice(ws, auth.uid, auth.connection_secret);
             // app_update: the console's app build, when the device reports an older version.
             const appUpdate = appUpdateOffer(getCurrentAppBuild(), device.app_version);
-            ws.send(JSON.stringify({ type: "auth_ok", uid: auth.uid, ...(appUpdate ? { app_update: appUpdate } : {}) }));
+            // remote_session_active: whether this server still has a remote session for the
+            // device. Session state is in memory, so it survives a dropped socket but not a
+            // server restart; app 3.5.1+ ends a local session the server no longer has.
+            ws.send(
+              JSON.stringify({
+                type: "auth_ok",
+                uid: auth.uid,
+                remote_session_active: getSignalingStatus(auth.uid).remoteActive,
+                ...(appUpdate ? { app_update: appUpdate } : {}),
+              })
+            );
 
             const pending = await deliverQueuedCommands(auth.uid, (command) =>
               ws.send(JSON.stringify(command))
