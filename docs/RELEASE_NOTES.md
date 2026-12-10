@@ -6,6 +6,14 @@ Running changelog for the **portal server and admin UI**. Update this file on ev
 
 ---
 
+<!-- RELEASE_START version=3.4.3 -->
+## v3.4.3 — 2026-12-10
+
+**Portal security update** (app unchanged at 3.4.0; no configuration changes)
+
+- **Each connection now reaches only its own device.** A registered device could send remote-view setup messages into another device's admin page, or post false events there. An admin page watching one device could also send setup messages to a different device. Both are closed. Normal remote view, ping, lock and unlock are not affected.
+<!-- RELEASE_END version=3.4.3 -->
+
 <!-- RELEASE_START version=3.4.2 -->
 ## v3.4.2 — 2026-12-10
 
